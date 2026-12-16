@@ -70,7 +70,7 @@ em { color:var(--petal); font-style:normal }
 .task { color:var(--bg); background:var(--info); font-size:.9em; line-height:1.4; letter-spacing:-.04em }
 .task:nth-child(2) { background:var(--petal) }
 .task:nth-child(3) { background:var(--success) }
-.crew { top:17% }
+.board.fitted { top:var(--crew-edge); transform:translate(-50%,-100%) }
 .crew .map:before { display:none }
 .crew .task { background:var(--raised); color:var(--fg) }
 .task b { font-family:var(--ui); display:block; font-size:1.45em; color:var(--info) }
@@ -5082,6 +5082,7 @@ function size(){
   flat.width=Math.round(W*dpr); flat.height=Math.round(H*dpr);
   painter.setTransform(dpr,0,0,dpr,0,0);
   if(gpu) gpu.resize();
+  fitCrew();
 }
 // Camera coordinates and stage blocks are identical for the GPU and software paths.
 const blocks=[];
@@ -5233,18 +5234,27 @@ function dev(x,y,z,t,juli,surprise){
     cube(i*.41,height-.38-.13*cos(i*2),1.12,.46,.74,.38,hair);
     if(i<0)cube(i*.41,height+.17,1.33,.33,.13,.06,mul(hair,1.3));
   }
-  part('face');
-  const shut=t%4.15>3.97;
+  // Keep the band outside the hair silhouette, including at oblique angles.
+  part('band');
+  cube(0,2.25,.36,1.36,.16,.34,accent);
   for(const s of [-1,1]){
-    const ex=.26+s*.57;
-    cube(ex,.32,1.28,.27,shut?.075:.46+surprise*.1,.14,black);
-    if(!shut)cube(ex+.055,.44,1.36,.1,.11,.05,white);
-    cube(ex+s*.19,-.01,1.28,.35,.15,.06,tint(skin,pink,.85));
+    cube(s*.86,2.13,.36,.48,.18,.34,accent);
+    cube(s*1.22,1.9,.36,.39,.33,.34,accent);
+    cube(s*1.49,1.44,.36,.22,.85,.34,accent);
     cube(s*1.51,.59,.22,.38,1.23,1.34,accent);
     cube(s*1.52,.62,.91,.35,.57,.11,white);
-    cube(s*1.37,1.41,.03,.19,.74,.68,accent);
-    if(juli)cube(ex,.65,1.38,.83,.09,.08,black);
   }
+  part('face');
+  const lid=ease(1-Math.abs(t%4.15-4.04)/.11);
+  for(const s of [-1,1]){
+    const ex=.26+s*.57;
+    cube(ex,.32,1.28,.27,lerp(.46+surprise*.1,.075,lid),.14,black);
+    // Retract the glint into the eye rather than renumbering every later part.
+    cube(ex+.055,lerp(.44,.32,lid),lerp(1.36,1.28,lid),.1,lerp(.11,.015,lid),.05,white);
+    cube(ex+s*.19,-.01,1.28,.35,.15,.06,tint(skin,pink,.85));
+  }
+  if(juli)for(const s of [-1,1])cube(.26+s*.57,.65,1.38,.83,.09,.08,black);
+  part('expression');
   cube(.23,-.21,1.31,.24,.086+.24*surprise,.11,black);
   cube(-.95,1.35,1.42,.51,.15,.08,gold);
   cube(-.95,1.35,1.42,.15,.51,.08,gold);
@@ -5385,7 +5395,7 @@ function workspace(t,shot,span){
       bot(0,-1.07+lift,0,t,pink,assigned?ease((t-1.84)/.55):0);
     } else if(shot==='bots'){
       const f=ease((t-.23-i*.84)/1.09);
-      bot(lerp(Math.sign(x)*span*.65,x,f),-1.06+sin(f*Math.PI)*1.52,0,t+i,c,ease((t-1-i*.84)/.55));
+      bot(lerp(Math.sign(x)*span*.65,x,f),-1.06+sin(f*Math.PI)*.34,0,t+i,c,ease((t-1-i*.84)/.55));
     } else {
       const pending=shot==='green'&&i===2;
       const progress=shot==='red'?(i===0?1:0):(i===0?first:second);
@@ -5406,6 +5416,21 @@ function tunnel(t,shot){
 }
 let index=-1,elapsed=0,previous=0,frame=0,playing=false,paused=false,approved=false;
 const calm=()=>motion.matches;
+function crewCamera(yaw,shot){
+  const distance=Math.max(shot==='memory'?25:23,29/aspect);
+  return camera(0,-.55+distance*.055,0,distance,yaw,.18);
+}
+function fitCrew(){
+  const slide=slides[index],shot=slide?.dataset.shot;
+  if(!['bots','red','memory','green'].includes(shot))return;
+  const crew=slide.querySelector('.board');
+  // Anchor the caption above the antenna or the top petal, not the viewport.
+  const top=projection(crewCamera(.075,shot))(5,shot==='memory'?1.45:.34,0)[1];
+  const inset=stage.getBoundingClientRect().top-crew.parentElement.getBoundingClientRect().top;
+  const gap=Math.min(H*.088,W*.069);
+  crew.style.setProperty('--crew-edge',Math.max(crew.offsetHeight,inset+top-gap)+'px');
+  crew.classList.add('fitted');
+}
 function scene(t){
   const shot=slides[index].dataset.shot;
   blocks.length=0;
@@ -5447,9 +5472,11 @@ function scene(t){
   }else if(shot==='end'){
     tunnel(t,shot);pose=camera(0,.82,0,distance,tilt*.16,.07);
   }else{
-    pose=camera(0,phone?2.16:.45,0,distance,tilt*.075,.18);
+    // Keep the platforms above the stage fade throughout the test sequence.
+    pose=shot==='map' ? camera(0,phone?2.16:.45,0,distance,tilt*.075,.18)
+      : crewCamera(tilt*.075,shot);
     if(shot==='map')pose.pitch+=.55*(1-ease(t/2));
-    if(shot==='bots')pose.yaw+=.34*(1-ease(t/3.65));
+    if(shot==='bots')pose.yaw+=.14*(1-ease(t/3.65));
     if(shot==='memory')pose.yaw+=.19*sin(ease(t/3)*Math.PI);
     workspace(t,shot,span);
   }
@@ -5526,8 +5553,8 @@ function blend(source,destination,pairs,progress,dir){
     const arc=sin(Math.PI*u),phase=i*2.4;
     const together=shared||rig;
     const travel=together ? .18 : 1.55;
-    const scale=1-arc*(together ? .035 : .48);
-    const c=a.c.map((v,j)=>lerp(lerp(v,b.c[j],u),pink[j],arc*(together ? .055 : .19)));
+    const scale=shared?1:1-arc*(rig ? .035 : .48);
+    const c=a.c.map((v,j)=>lerp(lerp(v,b.c[j],u),pink[j],shared?0:arc*(rig ? .055 : .19)));
     return {id:b.id,x:lerp(a.x,b.x,u)+dir*travel*arc*(together ? .5 : cos(phase)),
       y:lerp(a.y,b.y,u)+travel*arc*(together ? 1 : sin(phase)+.44),
       z:lerp(a.z,b.z,u)+travel*arc*(together ? .3 : sin(i*1.7)),
