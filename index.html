@@ -5270,6 +5270,13 @@ function bloom(x,y,z,u,open=0){
   }));
 }
 // An original cast built from layered pixel reliefs. Blinks, arms and steam use the film clock.
+// Both hands follow the top of the keys, including during scene blends.
+const seatX=-2.87;
+function keyPose(column,row,t){
+  const side=(column-6)/3;
+  const stroke=row===1&&Math.abs(side)===1?Math.max(0,side*sin(8*t))**2:0;
+  return {x:seatX+(column-6)*.3,y:-1.815-.055*stroke,z:.79+row*.31,stroke};
+}
 function dev(x,y,z,t,juli,surprise){
   const hair=juli?mix('raised','warning',.36):mix('raised','info',.48);
   const dark=mul(hair,.58), skin=juli?mix('warning','raised',.43):mix('warning','fg',.48);
@@ -5280,9 +5287,18 @@ function dev(x,y,z,t,juli,surprise){
   cube(0,-1.47,0,2.18,1.75,1.4,jacket);
   cube(0,-.76,.25,1.5,.4,1.15,mul(jacket,.72));
   cube(0,-.82,.8,.68,.44,.22,white);
+  // Chair and torso sit behind the rear edge. Only sleeves reach over it.
+  cube(0,-2.53,-.25,2.7,.34,1.9,plum);
+  cube(0,-3.65,-.25,.55,2.1,.55,wine);
   for(const s of [-1,1]){
-    cube(s*1.15,-1.48+sin(7*t+s)*.06,.45,.6,.81,1.23,jacket);
-    cube(s*1.12,-1.69+sin(8*t+s)*.1,1.22,.55,.44,.64,skin);
+    const key=keyPose(6+3*s,1,t);
+    const wrist=key.y+.06+.19;
+    part('hand'+s);
+    box(key.x,wrist,key.z,.52,.38,.53,skin);
+    cube(s*1.12,-1.4,.4,.58,.86,1.23,jacket);
+    const elbow=z+.8, cuff=key.z-.22;
+    box(key.x,wrist+.065,(elbow+cuff)/2,.59,.51,cuff-elbow,jacket);
+    box(key.x,wrist+.04,cuff-.09,.61,.52,.2,mul(jacket,.78));
     cube(s*.38,-1.35,.76,.08,.56,.11,white);
   }
   part('head');
@@ -5342,11 +5358,11 @@ function room(t,shot,open,approved){
   for(let i=0;i<44;i++)box(noise(i+65)*22-11,5-(noise(i)*9+t*2.35)%9,-4.9,.023,.24,.04,plum);
   for(const x of [-8,-3.3,3.3,8])box(x,.5,-4.6,.18,12,.3,wine);
   box(0,2.66,-4.6,22,.17,.3,wine);
-  box(0,-2.36,0,15,.53,5.4,wood);
-  box(0,-2.72,0,14.95,.23,5.34,wine);
-  for(const x of [-6.6,6.6])box(x,-4,0,.62,2.8,4,plum);
+  box(0,-2.36,1,15,.53,3.4,wood);
+  box(0,-2.72,1,14.95,.23,3.34,wine);
+  for(const x of [-6.6,6.6])box(x,-4,1,.62,2.8,3,plum);
   part('body');
-  dev(-2.87,.05,-.35,t,juli,alert);
+  dev(seatX,.05,-1.58,t,juli,alert);
   part('screen');
   // Monitor, rose loading mark and activity bars.
   box(2,-1.94,0,2.3,.25,1.2,plum);
@@ -5361,8 +5377,11 @@ function room(t,shot,open,approved){
   pixel(4.33,-1.22,.28,.105,approved||juli?mint:pink);
   if(approved||juli)for(let i=0;i<6;i++)pixel(3.55+i*.12,.3+Math.abs(i-2)*.115,.49,.14,mint);
   part('keyboard');
-  box(-1,-1.98,1.72,4.4,.21,1.32,night);
-  for(let j=0;j<4;j++)for(let i=0;i<13;i++)box(-2.94+i*.32,-1.84+.025*sin(i+t*6),1.22+j*.31,.28,.12,.25,(i+j)%9?plum:pink);
+  box(seatX,-1.985,1.255,4.02,.22,1.32,night);
+  for(let j=0;j<4;j++)for(let i=0;i<13;i++){
+    const key=keyPose(i,j,t);
+    box(key.x,key.y,key.z,.27,.12,.25,tint((i+j)%9?plum:pink,pink,key.stroke));
+  }
   // Mug, handle and steam.
   box(-5.41,-1.52,1.05,1,1.16,1,juli?blue:pink);
   box(-5.41,-.92,1.05,.81,.04,.81,wine);
